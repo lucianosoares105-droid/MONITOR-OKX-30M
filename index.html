@@ -60,7 +60,7 @@
           `Atualizado às ${new Date().toLocaleTimeString("pt-BR")} • ${alertas.length} alertas`;
         desenhar();
       } catch (e) {
-        document.getElementById("status").textContent = "Verifique SUPABASE_URL e SUPABASE_ANON_KEY no código.";
+        document.getElementById("status").textContent = "Erro (" + (r && r.status ? r.status : "rede") + "): " + (e && e.message ? e.message : e);
       }
     }
 
