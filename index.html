@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitor OKX 30m</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: #0b0f17; color: #e6edf7; padding: 16px; }
+    h1 { font-size: 1.2rem; margin: 0 0 4px 0; }
+    .sub { color: #8b9bb4; font-size: 0.85rem; margin-bottom: 14px; }
+    .filtros { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    input, select, button {
+      background: #131a26; color: #e6edf7; border: 1px solid #232f44;
+      border-radius: 8px; padding: 8px 12px; font-size: 0.9rem;
+    }
+    .lista { display: grid; gap: 10px; }
+    .card {
+      background: #131a26; border: 1px solid #232f44; border-radius: 10px;
+      padding: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .tag-compra { background: rgba(22,163,74,0.18); color: #4ade80; border: 1px solid #16a34a; padding: 3px 9px; border-radius: 999px; font-weight: 700; font-size: 0.8rem; }
+    .tag-venda { background: rgba(220,38,38,0.18); color: #f87171; border: 1px solid #dc2626; padding: 3px 9px; border-radius: 999px; font-weight: 700; font-size: 0.8rem; }
+    .meta { color: #8b9bb4; font-size: 0.85rem; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <h1>📡 Monitor OKX Perpétuos (30m)</h1>
+  <div class="sub" id="status">Conectando ao banco...</div>
+
+  <div class="filtros">
+    <input type="text" id="busca" placeholder="Buscar moeda (ex: BTC, SOL)..." oninput="desenhar()" />
+    <select id="direcao" onchange="desenhar()">
+      <option value="TODOS">Todos</option>
+      <option value="COMPRA">COMPRA</option>
+      <option value="VENDA">VENDA</option>
+    </select>
+    <button onclick="carregar()">Atualizar</button>
+  </div>
+
+  <div class="lista" id="lista"></div>
+
+  <script>
+    const SUPABASE_URL = "https://cgxeprbktiqttyoqcat.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_On89ucTsOlf0cpbCsFdywg_jpxSBoxF";
+
+    let alertas = [];
+
+    async function carregar() {
+      try {
+        const url = `${SUPABASE_URL}/rest/v1/alertas_confirmados?select=*&order=id.desc&limit=100`;
+        const r = await fetch(url, {
+          headers: {
+            "apikey": SUPABASE_ANON_KEY,
+            "Authorization": `Bearer ${SUPABASE_ANON_KEY}`
+          }
+        });
+        alertas = await r.json();
+        document.getElementById("status").textContent =
+          `Atualizado às ${new Date().toLocaleTimeString("pt-BR")} • ${alertas.length} alertas`;
+        desenhar();
+      } catch (e) {
+        document.getElementById("status").textContent = "Verifique SUPABASE_URL e SUPABASE_ANON_KEY no código.";
+      }
+    }
+
+    function desenhar() {
+      const q = document.getElementById("busca").value.trim().toUpperCase();
+      const dir = document.getElementById("direcao").value;
+      const filtrados = (alertas || []).filter(a => {
+        const okDir = dir === "TODOS" || a.direcao === dir;
+        const okBusca = !q || (a.par && a.par.toUpperCase().includes(q));
+        return okDir && okBusca;
+      });
+
+      const el = document.getElementById("lista");
+      if (!filtrados.length) {
+        el.innerHTML = `<div class="card"><span class="meta">Nenhum alerta confirmado ainda.</span></div>`;
+        return;
+      }
+
+      el.innerHTML = filtrados.map(a => `
+        <div class="card">
+          <div>
+            <span class="${a.direcao === 'COMPRA' ? 'tag-compra' : 'tag-venda'}">${a.direcao}</span>
+            <strong style="margin-left:8px;">${a.par}</strong>
+            <div class="meta">
+              Data: <strong>${a.data_sinal}</strong> • Rompimento: <strong>${a.hora_rompimento}</strong> • Confirmado: <strong>${a.hora_confirmacao}</strong>
+            </div>
+          </div>
+          <div class="meta">Preço: <strong>${a.preco}</strong></div>
+        </div>
+      `).join("");
+    }
+
+    carregar();
+    setInterval(carregar, 15000);
+  </script>
+</body>
+</html>
